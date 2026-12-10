@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher Jobs</title>
+<meta name="description" content="Jobs for freshers. Filter by city, search by role.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💼</text></svg>">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #16181d; --muted: #5d6470; --line: #e3e6eb;
+    --accent: #2f5bea; --accent-soft: #e9eefe;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #181b21; --text: #eceef2; --muted: #9aa2ae; --line: #2a2f38; --accent: #8aa6ff; --accent-soft: #1f2842; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 24px 0 4px; }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--muted); margin: 4px 0 0; font-size: .95rem; }
+
+  /* Filters stay on screen while scrolling. One column on phones, two on wider screens. */
+  .filters { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 12px 0 8px; display: grid; gap: 8px; }
+  @media (min-width: 560px) { .filters { grid-template-columns: 1fr 200px; } }
+  input, select { width: 100%; min-height: 48px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 14px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .count { color: var(--muted); font-size: .9rem; margin: 4px 0 12px; min-height: 1.3em; }
+  ul { list-style: none; margin: 0; padding: 0 0 40px; display: grid; gap: 10px; transition: opacity .1s; }
+  ul[aria-busy="true"] { opacity: .55; transition-delay: .2s; } /* dim only if the answer is slow */
+  .job { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .job h2 { font-size: 1.05rem; margin: 0 0 2px; }
+  .meta { color: var(--muted); font-size: .92rem; margin: 0; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .tag { font-size: .8rem; background: var(--accent-soft); color: var(--accent); padding: 3px 9px; border-radius: 999px; }
+  .date { font-size: .8rem; color: var(--muted); }
+  .apply { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: none; padding: 10px 0 10px 12px; }
+  .state { text-align: center; color: var(--muted); padding: 40px 0; }
+  .state p { margin: 0; }
+  button { font: inherit; color: var(--accent); background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 16px; margin-top: 12px; cursor: pointer; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Fresher jobs</h1>
+    <p class="sub">Open to 0–1 years of experience · duplicates removed · newest first</p>
+  </header>
+
+  <form id="filters" class="filters" role="search">
+    <label class="sr-only" for="q">Search by role</label>
+    <input id="q" type="search" placeholder="Search role, e.g. analyst" autocomplete="off" enterkeyhint="search">
+    <label class="sr-only" for="city">City</label>
+    <select id="city"><option value="">All cities</option></select>
+  </form>
+
+  <p id="count" class="count" aria-live="polite"></p>
+  <ul id="list"></ul>
+  <div id="state" class="state" hidden></div>
+</div>
+
+<script>
+// Same server as the page. If you host this page somewhere else, put the API's URL here.
+const API_BASE = "";
+
+const $ = (id) => document.getElementById(id);
+const q = $("q"), city = $("city"), list = $("list"), count = $("count"), state = $("state");
+
+// Build elements with textContent (never innerHTML): job data comes from outside, so treat it as untrusted.
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function fmtDate(iso) {
+  const d = new Date(iso + "T00:00:00");
+  return isNaN(d) ? iso : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function card(job) {
+  const li = el("li", "job");
+  li.append(el("h2", null, job.title), el("p", "meta", `${job.company} · ${job.city}`));
+  const row = el("div", "row");
+  row.append(el("span", "tag", job.experience), el("span", "date", "Posted " + fmtDate(job.posted_on)));
+  if (/^https?:\/\//i.test(job.url || "")) {
+    const a = el("a", "apply", "Apply →");
+    a.href = job.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.setAttribute("aria-label", `Apply for ${job.title} at ${job.company}`);
+    row.append(a);
+  }
+  li.append(row);
+  return li;
+}
+
+function showMessage(text, buttonText, onClick) {
+  state.replaceChildren(el("p", null, text));
+  if (buttonText) {
+    const b = el("button", null, buttonText);
+    b.type = "button";
+    b.onclick = onClick;
+    state.append(b);
+  }
+  state.hidden = false;
+}
+
+function render(jobs) {
+  list.replaceChildren(...jobs.map(card));
+  list.removeAttribute("aria-busy");
+  const where = city.value ? ` in ${city.value}` : "";
+  const what = q.value.trim() ? ` matching “${q.value.trim()}”` : "";
+  count.textContent = `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"}${where}${what}`;
+  if (jobs.length) state.hidden = true;
+  else showMessage("No fresher jobs match these filters.", "Clear filters", () => { q.value = ""; city.value = ""; update(); });
+}
+
+async function getJobs(query, signal) {
+  const res = await fetch(`${API_BASE}/jobs?${query}`, { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// Ask the API for the current filters. Keeps them in the address bar so a filtered view can be shared.
+let controller;
+async function update() {
+  const params = new URLSearchParams();
+  if (q.value.trim()) params.set("q", q.value.trim());
+  if (city.value) params.set("city", city.value);
+  const query = params.toString();
+  history.replaceState(null, "", query ? `?${query}` : location.pathname);
+
+  controller?.abort(); // a newer search replaces an older one still loading
+  controller = new AbortController();
+  list.setAttribute("aria-busy", "true");
+  try {
+    render(await getJobs(query, controller.signal));
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    list.replaceChildren();
+    count.textContent = "";
+    showMessage("Couldn't load jobs.", "Try again", update);
+  }
+}
+
+// First load: fetch the whole feed once to fill the city list, then apply any filters from the URL.
+async function init() {
+  showMessage("Loading jobs…");
+  const slow = setTimeout(() => showMessage("Waking up the free server… the first load can take up to a minute."), 4000);
+  try {
+    const all = await getJobs("");
+    const perCity = {};
+    all.forEach((j) => { perCity[j.city] = (perCity[j.city] || 0) + 1; });
+    city.length = 1; // keep only "All cities" (matters on "Try again")
+    Object.keys(perCity).sort().forEach((c) => {
+      const o = el("option", null, `${c} (${perCity[c]})`);
+      o.value = c;
+      city.append(o);
+    });
+
+    const url = new URLSearchParams(location.search);
+    q.value = url.get("q") || "";
+    const wanted = (url.get("city") || "").toLowerCase();
+    const match = [...city.options].find((o) => o.value && o.value.toLowerCase() === wanted);
+    city.value = match ? match.value : "";
+
+    if (q.value || city.value) await update();
+    else render(all);
+  } catch (err) {
+    showMessage("Couldn't load jobs. Check your connection.", "Try again", init);
+  } finally {
+    clearTimeout(slow);
+  }
+}
+
+let typing;
+q.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(update, 250); });
+city.addEventListener("change", update);
+$("filters").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(typing); update(); q.blur(); });
+
+init();
+</script>
+</body>
+</html>
