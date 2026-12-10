@@ -7,3 +7,4 @@
 - **Threw away:** 48 duplicate fresher posts (18 were `?utm_source` copies), keeping the first copy of each. Also 101 posts needing 2+ years.
 - **Kept on purpose:** 17 "Senior …" titles marked Fresher/Internship. The data looks wrong, but freshers are defined by `experience`, so I flagged them here instead of guessing from titles.
 - **Run:** `pip install -r requirements.txt pytest httpx`, then `python -m pytest -q` (11 pass) and `python -m uvicorn app:app --reload`.
+- **Live (Render free tier, first load after idle can take ~1 min):** page https://event-beep-task.onrender.com/ · API https://event-beep-task.onrender.com/jobs?city=Pune&q=analyst · docs `/docs`.
